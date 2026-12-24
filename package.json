@@ -1,0 +1,17 @@
+{
+  "name": "naval-duel-proto",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "test": "npm run test --workspace=@naval-duel/shared",
+    "dev:server": "npm run dev --workspace=@naval-duel/server",
+    "dev:client": "npm run dev --workspace=@naval-duel/client"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}

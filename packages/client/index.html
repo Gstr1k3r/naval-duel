@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="hu">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Naval Duel Prototype</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #0b253a;
+        color: #f0f4f8;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      #game-canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+      #lobby {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(6, 20, 32, 0.88);
+        z-index: 10;
+      }
+      .lobby-card {
+        background: #10324f;
+        border: 1px solid #2b648f;
+        border-radius: 10px;
+        padding: 24px 28px;
+        width: 340px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .lobby-card h1 {
+        margin: 0;
+        font-size: 20px;
+      }
+      .lobby-card input,
+      .lobby-card select,
+      .lobby-card button {
+        padding: 10px 12px;
+        border-radius: 6px;
+        border: 1px solid #3575a6;
+        font-size: 14px;
+      }
+      .lobby-card input,
+      .lobby-card select {
+        background: #0b253a;
+        color: #fff;
+      }
+      .lobby-card button {
+        background: #1f7ab8;
+        color: #fff;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .lobby-card button:hover {
+        background: #278fd6;
+      }
+      #hud {
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        background: rgba(6, 20, 32, 0.78);
+        border: 1px solid #2b648f;
+        border-radius: 8px;
+        padding: 10px 14px;
+        font-size: 13px;
+        line-height: 1.5;
+        pointer-events: none;
+        z-index: 5;
+      }
+      #port-shop {
+        position: fixed;
+        bottom: 18px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(6, 20, 32, 0.9);
+        border: 1px solid #4ade80;
+        border-radius: 10px;
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        z-index: 8;
+        font-size: 13px;
+      }
+      #port-shop button {
+        padding: 7px 11px;
+        border-radius: 6px;
+        border: 1px solid #3575a6;
+        background: #1f7ab8;
+        color: #fff;
+        font-weight: 600;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      #port-shop button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .hidden {
+        display: none !important;
+      }
+      #lobby-error {
+        color: #ff8080;
+        font-size: 13px;
+        min-height: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game-canvas"></canvas>
+
+    <div id="lobby">
+      <div class="lobby-card">
+        <h1>Naval Duel Prototype</h1>
+        <label for="room-code">Szobakód</label>
+        <input id="room-code" type="text" value="TESZT" maxlength="32" />
+        <label for="ship-class">Hajóosztály</label>
+        <select id="ship-class">
+          <option value="sloop">Sloop (gyors, fürge)</option>
+          <option value="frigate">Fregatt (erős, nagy tűzerő)</option>
+        </select>
+        <button id="join-btn">Csatlakozás (2v2 / 4 játékos)</button>
+        <button id="join-bot-btn" style="background: #2d6a4f; border-color: #40916c">
+          1v1 bot ellen (solo)
+        </button>
+        <button id="join-bot-2v2-btn" style="background: #9a3412; border-color: #ea580c">
+          2v2 botokkal (1+bot vs 2 bot)
+        </button>
+        <div id="lobby-error"></div>
+      </div>
+    </div>
+
+    <div id="hud" class="hidden">
+      <div>Állapot: <strong id="hud-status">-</strong> | Fázis: <strong id="hud-phase">-</strong></div>
+      <div>Szoba: <strong id="hud-room">-</strong> | Slot: <strong id="hud-slot">-</strong></div>
+      <div>
+        Flotta — <span style="color: #facc15">Arany: <strong id="hud-team0">0</strong></span> |
+        <span style="color: #f87171">Vörös: <strong id="hud-team1">0</strong></span>
+      </div>
+      <div>
+        Arany: <strong id="hud-gold" style="color: #facc15">0g</strong> |
+        Ágyú: <strong id="hud-cannon">Lv. 1</strong> |
+        Ping: <strong id="hud-ping">-</strong> ms
+      </div>
+      <div id="hud-stats" style="color: #cbd5e1; font-size: 11px">Össz. meccs: 0</div>
+      <div style="color: #94a3b8; font-size: 11px">
+        Vitorla: <strong id="hud-sail">0</strong> | Lőszer: <strong id="hud-ammo">round</strong> |
+        Csáklyázás: <strong>B</strong>
+      </div>
+    </div>
+
+    <div id="port-shop" class="hidden">
+      <strong style="color: #4ade80">KIKÖTŐ:</strong>
+      <button id="buy-cannon">Ágyú +1 (100g) [U]</button>
+      <button id="buy-crew">Legénység +15 (50g) [I]</button>
+      <button id="buy-repair">Javítás (50g) [O]</button>
+    </div>
+
+    <div
+      id="boarding"
+      class="hidden"
+      style="
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(6, 20, 32, 0.78);
+        z-index: 11;
+      "
+    >
+      <div class="lobby-card" style="text-align: center; width: 380px">
+        <h1>Kardpárbaj!</h1>
+        <div id="duel-hp" style="font-size: 15px; font-weight: 600">HP: 3 - 3</div>
+        <div id="duel-timer" style="font-size: 13px; color: #38bdf8">Idő: 8 mp</div>
+        <div id="duel-result" style="font-size: 13px; color: #fde047; min-height: 20px"></div>
+        <div style="display: flex; gap: 8px; justify-content: center">
+          <button id="duel-strike">Csapás (1)</button>
+          <button id="duel-parry">Hárítás (2)</button>
+          <button id="duel-feint">Cselezés (3)</button>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="gameover"
+      class="hidden"
+      style="
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(6, 20, 32, 0.72);
+        z-index: 12;
+      "
+    >
+      <div class="lobby-card" style="text-align: center">
+        <h1 id="winner-text">Meccs vége</h1>
+        <button id="rematch-btn">Újrajátszás</button>
+        <div id="rematch-status" style="font-size: 13px; color: #cbd5e1; min-height: 18px"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

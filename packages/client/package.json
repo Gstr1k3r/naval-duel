@@ -1,0 +1,15 @@
+{
+  "name": "@naval-duel/client",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "@naval-duel/shared": "0.1.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.3"
+  }
+}
