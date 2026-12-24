@@ -9,6 +9,7 @@ import {
 import { computeBotInput } from './bot.js';
 import { MatchSimulation } from './simulation.js';
 import type { StatsStore } from './stats.js';
+import type {MapId} from '@naval-duel/shared/';
 
 export interface PlayerConnection {
   id: string;
@@ -244,12 +245,14 @@ export class RoomManager {
     private readonly statsStore: StatsStore,
   ) {}
 
+// adj hozzá egy opcionális mapId paramétert a végére:
   public joinRoom(
     roomCode: string,
     ws: WebSocket,
-    vsBot = false,
-    fillBots2v2 = false,
+    vsBot: boolean,
+    fillBots2v2: boolean,
     shipClass: ShipClass = 'sloop',
+    _mapId: MapId = 'open_sea',
   ): { room: GameRoom; player: PlayerConnection } | null {
     let room = this.rooms.get(roomCode);
     if (!room) {

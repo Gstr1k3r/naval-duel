@@ -8,8 +8,6 @@ import { StatsStore } from './stats.js';
 
 const PORT = Number(process.env.PORT ?? 8080);
 const SIMULATED_LATENCY_MS = Number(process.env.SIMULATED_LATENCY_MS ?? 0);
-
-// A buildelt kliens mappája (monorepo gyökérből futtatva)
 const CLIENT_DIST = join(process.cwd(), 'packages', 'client', 'dist');
 
 const MIME_TYPES: Record<string, string> = {
@@ -41,7 +39,6 @@ const httpServer = createServer((req, res) => {
     return;
   }
 
-  // Biztonságos útvonal-normalizálás (path traversal védelem)
   const safePath = normalize(rawUrl).replace(/^(\.\.(\/|\\|$))+/, '');
   let filePath = join(CLIENT_DIST, safePath === '/' ? 'index.html' : safePath);
 
@@ -104,6 +101,7 @@ wss.on('connection', (ws) => {
         Boolean(msg.vsBot),
         Boolean(msg.fillBots2v2),
         msg.shipClass ?? 'sloop',
+        msg.mapId ?? 'open_sea',
       );
       if (!result) {
         sendMessage(ws, { type: 'error', message: 'A szoba megtelt.' });
