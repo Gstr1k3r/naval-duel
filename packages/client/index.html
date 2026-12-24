@@ -11,26 +11,31 @@
         padding: 0;
       }
       body {
-        background: #0b1c2c;
+        background: #082032;
         color: #f3e6c8;
         font-family: system-ui, -apple-system, sans-serif;
         overflow: hidden;
+      }
+      .hidden {
+        display: none !important;
       }
       #game-canvas {
         display: block;
         width: 100vw;
         height: 100vh;
       }
-      #lobby {
+      #lobby,
+      #gameover,
+      #boarding {
         position: fixed;
         inset: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(6, 16, 26, 0.82);
+        background: rgba(6, 16, 26, 0.78);
         z-index: 20;
       }
-      .lobby-card {
+      .card {
         background: #142a3f;
         border: 2px solid #c9a45c;
         border-radius: 12px;
@@ -40,10 +45,10 @@
         flex-direction: column;
         gap: 12px;
         box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-      }
-      .lobby-card h1 {
-        font-size: 1.5rem;
         text-align: center;
+      }
+      .card h1,
+      .card h2 {
         color: #f7d98b;
       }
       label {
@@ -51,6 +56,7 @@
         flex-direction: column;
         gap: 4px;
         font-size: 0.9rem;
+        text-align: left;
       }
       input,
       select,
@@ -72,44 +78,52 @@
         cursor: pointer;
         border: none;
       }
-      button:hover {
+      button:hover:not(:disabled) {
         background: #e0bc73;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
       }
       button.secondary {
         background: #274a6b;
         color: #f3e6c8;
       }
+      #lobby-error {
+        color: #f87171;
+        font-size: 0.85rem;
+        min-height: 1.1em;
+      }
       #hud {
         position: fixed;
         top: 12px;
         left: 12px;
-        background: rgba(10, 24, 38, 0.78);
+        background: rgba(10, 24, 38, 0.82);
         border: 1px solid #496785;
         border-radius: 8px;
         padding: 10px 14px;
-        font-size: 0.9rem;
-        line-height: 1.45;
-        pointer-events: none;
-        display: none;
+        font-size: 0.85rem;
+        line-height: 1.5;
+        z-index: 10;
       }
-      #gameover {
+      #port-shop {
         position: fixed;
-        inset: 0;
-        display: none;
-        align-items: center;
-        justify-content: center;
-        background: rgba(6, 16, 26, 0.75);
-        z-index: 30;
-      }
-      .gameover-card {
-        background: #142a3f;
-        border: 2px solid #c9a45c;
-        border-radius: 12px;
-        padding: 24px 32px;
-        text-align: center;
+        top: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(20, 42, 63, 0.94);
+        border: 2px solid #4ade80;
+        border-radius: 10px;
+        padding: 10px 14px;
         display: flex;
-        flex-direction: column;
-        gap: 14px;
+        align-items: center;
+        gap: 8px;
+        z-index: 15;
+      }
+      .duel-buttons {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
       }
     </style>
   </head>
@@ -117,7 +131,7 @@
     <canvas id="game-canvas"></canvas>
 
     <div id="lobby">
-      <div class="lobby-card">
+      <div class="card">
         <h1>Naval Duel 2v2</h1>
         <label>
           Szobakód:
@@ -125,10 +139,10 @@
         </label>
         <label>
           Hajóosztály:
-          <select id="ship-class-select">
+          <select id="ship-class">
             <option value="sloop">Sloop (Gyors, fürge)</option>
             <option value="frigate">Frigate (Kiegyensúlyozott)</option>
-            <option value="galleon">Galleon (Nehéz erőd, 7 ágyú/oldal)</option>
+            <option value="galleon">Galleon (Nehéz erőd)</option>
           </select>
         </label>
         <label>
@@ -139,18 +153,61 @@
             <option value="strait">Szoros</option>
           </select>
         </label>
-        <button id="join-2v2-bot">2v2 botokkal (1+bot vs 2 bot)</button>
-        <button id="join-1v1-bot" class="secondary">1v1 bot ellen</button>
-        <button id="join-pvp" class="secondary">Csatlakozás szobához (PvP)</button>
+        <button id="join-bot-2v2-btn">2v2 botokkal (1+bot vs 2 bot)</button>
+        <button id="join-bot-btn" class="secondary">1v1 bot ellen</button>
+        <button id="join-btn" class="secondary">Csatlakozás szobához (PvP)</button>
+        <div id="lobby-error"></div>
       </div>
     </div>
 
-    <div id="hud"></div>
+    <div id="hud" class="hidden">
+      <div>
+        <b>Állapot:</b> <span id="hud-status">-</span> |
+        <b>Fázis:</b> <span id="hud-phase">-</span> |
+        <b>Ping:</b> <span id="hud-ping">0</span> ms
+      </div>
+      <div>
+        <b>Szoba:</b> <span id="hud-room">-</span> |
+        <b>Slot:</b> <span id="hud-slot">-</span> |
+        <b>Arany csapat:</b> <span id="hud-team0">0</span> |
+        <b>Vörös csapat:</b> <span id="hud-team1">0</span>
+      </div>
+      <div>
+        <b>Arany:</b> <span id="hud-gold">0g</span> |
+        <b>Ágyú:</b> <span id="hud-cannon">Lv. 1</span> |
+        <b>Vitorla:</b> <span id="hud-sail">1</span> |
+        <b>Lőszer:</b> <span id="hud-ammo">round</span>
+      </div>
+      <div id="hud-stats"></div>
+      <div><b>Irányítás:</b> A/D fordulás • W/S vitorla • Q/E sortűz • 1/2/3 lőszer • B csáklyázás</div>
+    </div>
 
-    <div id="gameover">
-      <div class="gameover-card">
-        <h2 id="gameover-title">Vége a csatának!</h2>
-        <button id="restart-btn">Vissza a lobbiba</button>
+    <div id="port-shop" class="hidden">
+      <b>Kikötő:</b>
+      <button id="buy-cannon">Ágyú +1 (100g)</button>
+      <button id="buy-crew">Legénység +15 (50g)</button>
+      <button id="buy-repair">Javítás (50g)</button>
+    </div>
+
+    <div id="boarding" class="hidden">
+      <div class="card">
+        <h2>Csáklyázás!</h2>
+        <div id="duel-hp"></div>
+        <div id="duel-timer"></div>
+        <div id="duel-result"></div>
+        <div class="duel-buttons">
+          <button id="duel-strike">Vágás</button>
+          <button id="duel-parry">Hárítás</button>
+          <button id="duel-feint">Cselezés</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="gameover" class="hidden">
+      <div class="card">
+        <h2 id="winner-text">Vége a csatának!</h2>
+        <button id="rematch-btn">Visszavágó</button>
+        <div id="rematch-status"></div>
       </div>
     </div>
 

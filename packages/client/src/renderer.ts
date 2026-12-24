@@ -576,7 +576,8 @@ export class GameRenderer {
     windAngle: number,
   ): void {
     const cfg = SHIP_CLASSES[ship.shipClass];
-    const sizeScale = ship.shipClass === 'frigate' ? 1.18 : 0.92;
+    const sizeScale =
+    ship.shipClass === 'galleon' ? 1.42 : ship.shipClass === 'frigate' ? 1.18 : 0.92;
 
     ctx.save();
     ctx.translate(ship.x, ship.y);
