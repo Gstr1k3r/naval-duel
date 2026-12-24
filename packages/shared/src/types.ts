@@ -2,7 +2,9 @@ export type MatchPhase = 'waiting' | 'countdown' | 'battle' | 'boarding' | 'fini
 
 export type AmmoType = 'round' | 'chain' | 'grape';
 
-export type ShipClass = 'sloop' | 'frigate';
+export type ShipClass = 'sloop' | 'frigate' | 'galleon';
+
+export type MapId = 'open_sea' | 'reefs' | 'strait';
 
 export type DuelMove = 'strike' | 'parry' | 'feint';
 

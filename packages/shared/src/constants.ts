@@ -46,6 +46,28 @@ export const SHIP_CLASSES = {
     radius: 28,
     cooldownMult: 1.15,
   },
+  galleon: {
+    label: 'Galleon',
+    maxSpeed: 95,
+    turnRate: 0.95,
+    maxHull: 210,
+    maxSailHp: 145,
+    maxCrew: 110,
+    radius: 34,
+    cooldownMult: 1.4,
+  },
+} as const;
+
+export const MAPS = {
+  open_sea: {
+    label: 'Nyílt tenger',
+  },
+  reefs: {
+    label: 'Zátonyok',
+  },
+  strait: {
+    label: 'Szoros',
+  },
 } as const;
 
 export const AMMO_CONFIG: Record<

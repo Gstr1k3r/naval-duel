@@ -4,6 +4,7 @@ import type {
   DuelMove,
   IslandObstacle,
   LootCrate,
+  MapId,
   MatchPhase,
   MerchantShip,
   PlayerInput,
@@ -21,6 +22,7 @@ export type ClientMessage =
       vsBot?: boolean;
       fillBots2v2?: boolean;
       shipClass?: ShipClass;
+      mapId?: MapId;
     }
   | { type: 'input'; seq: number; input: PlayerInput }
   | { type: 'ping'; sentAt: number }
@@ -52,6 +54,14 @@ export type ServerMessage =
 
 function isAmmoType(value: unknown): value is AmmoType {
   return value === 'round' || value === 'chain' || value === 'grape';
+}
+
+function isShipClass(value: unknown): value is ShipClass {
+  return value === 'sloop' || value === 'frigate' || value === 'galleon';
+}
+
+function isMapId(value: unknown): value is MapId {
+  return value === 'open_sea' || value === 'reefs' || value === 'strait';
 }
 
 function isDuelMove(value: unknown): value is DuelMove {
@@ -99,8 +109,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (typeof parsed.fillBots2v2 === 'boolean') {
         msg.fillBots2v2 = parsed.fillBots2v2;
       }
-      if (parsed.shipClass === 'sloop' || parsed.shipClass === 'frigate') {
+      if (isShipClass(parsed.shipClass)) {
         msg.shipClass = parsed.shipClass;
+      }
+      if (isMapId(parsed.mapId)) {
+        msg.mapId = parsed.mapId;
       }
       return msg;
     }
