@@ -23,6 +23,7 @@ import {
   type IslandObstacle,
   type LootCrate,
   type LootType,
+  type MapId,
   type MatchPhase,
   type MerchantShip,
   type PlayerInput,
@@ -36,11 +37,24 @@ import {
 
 const MAX_SLOTS = 4;
 
-const DEFAULT_ISLANDS: IslandObstacle[] = [
-  { id: 'island-1', x: WORLD_WIDTH * 0.5, y: WORLD_HEIGHT * 0.32, radius: 95 },
-  { id: 'island-2', x: WORLD_WIDTH * 0.5, y: WORLD_HEIGHT * 0.72, radius: 85 },
-  { id: 'island-3', x: WORLD_WIDTH * 0.32, y: WORLD_HEIGHT * 0.22, radius: 60 },
-];
+const MAP_ISLANDS: Record<MapId, IslandObstacle[]> = {
+  open_sea: [
+    { id: 'island-1', x: WORLD_WIDTH * 0.5, y: WORLD_HEIGHT * 0.32, radius: 95 },
+    { id: 'island-2', x: WORLD_WIDTH * 0.5, y: WORLD_HEIGHT * 0.72, radius: 85 },
+    { id: 'island-3', x: WORLD_WIDTH * 0.32, y: WORLD_HEIGHT * 0.22, radius: 60 },
+  ],
+  reefs: [
+    { id: 'reef-1', x: WORLD_WIDTH * 0.36, y: WORLD_HEIGHT * 0.36, radius: 55 },
+    { id: 'reef-2', x: WORLD_WIDTH * 0.64, y: WORLD_HEIGHT * 0.36, radius: 55 },
+    { id: 'reef-3', x: WORLD_WIDTH * 0.5, y: WORLD_HEIGHT * 0.5, radius: 65 },
+    { id: 'reef-4', x: WORLD_WIDTH * 0.36, y: WORLD_HEIGHT * 0.66, radius: 55 },
+    { id: 'reef-5', x: WORLD_WIDTH * 0.64, y: WORLD_HEIGHT * 0.66, radius: 55 },
+  ],
+  strait: [
+    { id: 'strait-1', x: WORLD_WIDTH * 0.5, y: WORLD_HEIGHT * 0.16, radius: 135 },
+    { id: 'strait-2', x: WORLD_WIDTH * 0.5, y: WORLD_HEIGHT * 0.84, radius: 135 },
+  ],
+};
 
 const REPAIR_ZONES = [
   { x: 110, y: 110, radius: 90 },
@@ -54,10 +68,11 @@ export class MatchSimulation {
   public windAngle = DEFAULT_WIND_ANGLE;
   public winnerTeam: 0 | 1 | null = null;
   public boarding: BoardingState | null = null;
+  public mapId: MapId = 'open_sea';
 
   public ships: Array<ShipState | null> = [null, null, null, null];
   public projectiles: ProjectileState[] = [];
-  public islands: IslandObstacle[] = DEFAULT_ISLANDS.map((i) => ({ ...i }));
+  public islands: IslandObstacle[] = MAP_ISLANDS.open_sea.map((i) => ({ ...i }));
   public loot: LootCrate[] = [];
   public merchants: MerchantShip[] = [];
 
@@ -75,6 +90,16 @@ export class MatchSimulation {
   private merchantSpawnTimer = 14;
   private targetWindAngle = DEFAULT_WIND_ANGLE;
   private windShiftTimer = WIND_SHIFT_INTERVAL_MIN;
+
+  constructor(mapId: MapId = 'open_sea') {
+    this.setMap(mapId);
+  }
+
+  public setMap(mapId: MapId): void {
+    this.mapId = mapId;
+    const preset = MAP_ISLANDS[mapId] ?? MAP_ISLANDS.open_sea;
+    this.islands = preset.map((i) => ({ ...i }));
+  }
 
   public setPlayer(slot: number, playerId: string, shipClass: ShipClass = 'sloop'): void {
     if (slot < 0 || slot >= MAX_SLOTS) return;
@@ -592,7 +617,6 @@ export class MatchSimulation {
       const cfg = AMMO_CONFIG[p.ammoType];
       let hit = false;
 
-      // Találat NPC kereskedelmi hajón
       for (const m of this.merchants) {
         if (m.hp <= 0) continue;
         const dx = m.x - p.x;

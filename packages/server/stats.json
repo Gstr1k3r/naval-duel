@@ -1,6 +1,6 @@
 {
-  "matchesPlayed": 3,
+  "matchesPlayed": 4,
   "team0Wins": 3,
-  "team1Wins": 0,
-  "totalGoldLooted": 0
+  "team1Wins": 1,
+  "totalGoldLooted": 100
 }

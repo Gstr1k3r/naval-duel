@@ -1,6 +1,7 @@
 import {
   SHIP_CLASSES,
   type DuelMove,
+  type MapId,
   type PlayerInput,
   type PortUpgradeType,
   type ShipClass,
@@ -12,6 +13,7 @@ export class UIController {
   private readonly hudEl = document.getElementById('hud')!;
   private readonly roomInput = document.getElementById('room-code') as HTMLInputElement;
   private readonly shipClassSelect = document.getElementById('ship-class') as HTMLSelectElement;
+  private readonly mapSelect = document.getElementById('map-select') as HTMLSelectElement | null;
   private readonly joinBtn = document.getElementById('join-btn')!;
   private readonly joinBotBtn = document.getElementById('join-bot-btn')!;
   private readonly joinBot2v2Btn = document.getElementById('join-bot-2v2-btn')!;
@@ -56,6 +58,7 @@ export class UIController {
       vsBot: boolean,
       fillBots2v2: boolean,
       shipClass: ShipClass,
+      mapId: MapId,
     ) => void,
   ): void {
     const triggerJoin = (vsBot: boolean, fillBots2v2: boolean) => {
@@ -64,10 +67,17 @@ export class UIController {
         this.showError('Adj meg egy szobakódot.');
         return;
       }
+
+      const rawShip = this.shipClassSelect.value;
       const shipClass: ShipClass =
-        this.shipClassSelect.value === 'frigate' ? 'frigate' : 'sloop';
+        rawShip === 'galleon' ? 'galleon' : rawShip === 'frigate' ? 'frigate' : 'sloop';
+
+      const rawMap = this.mapSelect?.value ?? 'open_sea';
+      const mapId: MapId =
+        rawMap === 'reefs' ? 'reefs' : rawMap === 'strait' ? 'strait' : 'open_sea';
+
       this.showError('');
-      callback(code, vsBot, fillBots2v2, shipClass);
+      callback(code, vsBot, fillBots2v2, shipClass, mapId);
     };
 
     this.joinBtn.addEventListener('click', () => triggerJoin(false, false));

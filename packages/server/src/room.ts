@@ -3,13 +3,13 @@ import type { WebSocket } from 'ws';
 import {
   FIXED_DT,
   type ClientMessage,
+  type MapId,
   type ServerMessage,
   type ShipClass,
 } from '@naval-duel/shared';
 import { computeBotInput } from './bot.js';
 import { MatchSimulation } from './simulation.js';
 import type { StatsStore } from './stats.js';
-import type {MapId} from '@naval-duel/shared/';
 
 export interface PlayerConnection {
   id: string;
@@ -24,7 +24,7 @@ export class GameRoom {
   private botSlots = new Set<number>();
   private rematchVotes = new Set<number>();
   private statsRecordedForMatch = false;
-  private readonly sim = new MatchSimulation();
+  private readonly sim: MatchSimulation;
   private loopTimer: NodeJS.Timeout | null = null;
   private lastTime = 0;
   private accumulator = 0;
@@ -33,8 +33,10 @@ export class GameRoom {
     code: string,
     private readonly sendFn: (ws: WebSocket, msg: ServerMessage) => void,
     private readonly statsStore: StatsStore,
+    mapId: MapId = 'open_sea',
   ) {
     this.code = code;
+    this.sim = new MatchSimulation(mapId);
     this.startLoop();
   }
 
@@ -70,7 +72,7 @@ export class GameRoom {
     if (fillBots2v2 && freeSlot === 0 && this.botSlots.size === 0) {
       this.spawnBot(1, shipClass === 'sloop' ? 'frigate' : 'sloop');
       this.spawnBot(2, 'sloop');
-      this.spawnBot(3, 'frigate');
+      this.spawnBot(3, 'galleon');
     } else if (vsBot && freeSlot === 0 && this.players[1] === null && !this.botSlots.has(1)) {
       this.spawnBot(1, shipClass === 'sloop' ? 'frigate' : 'sloop');
     }
@@ -245,18 +247,17 @@ export class RoomManager {
     private readonly statsStore: StatsStore,
   ) {}
 
-// adj hozzá egy opcionális mapId paramétert a végére:
   public joinRoom(
     roomCode: string,
     ws: WebSocket,
     vsBot: boolean,
     fillBots2v2: boolean,
     shipClass: ShipClass = 'sloop',
-    _mapId: MapId = 'open_sea',
+    mapId: MapId = 'open_sea',
   ): { room: GameRoom; player: PlayerConnection } | null {
     let room = this.rooms.get(roomCode);
     if (!room) {
-      room = new GameRoom(roomCode, this.sendFn, this.statsStore);
+      room = new GameRoom(roomCode, this.sendFn, this.statsStore, mapId);
       this.rooms.set(roomCode, room);
     }
 
