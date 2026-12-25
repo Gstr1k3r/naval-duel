@@ -88,6 +88,36 @@ function cleanupTimers(): void {
   }
 }
 
+function sendInputNow(): void {
+  if (!ws || ws.readyState !== WebSocket.OPEN || mySlot === null) return;
+
+  const left = keys.has('a') || touchTurnLeft;
+  const right = keys.has('d') || touchTurnRight;
+  input.turn = left ? -1 : right ? 1 : 0;
+
+  const shouldAutoFire = touchAutoFire || bufferedAutoFire;
+  const autoSides = shouldAutoFire
+    ? getAutoFireSides()
+    : { port: false, starboard: false };
+  bufferedAutoFire = false;
+
+  input.firePort = keys.has('q') || autoSides.port;
+  input.fireStarboard = keys.has('e') || autoSides.starboard;
+
+  if (touchBoard && latestSnapshot && mySlot !== null) {
+    const myShip = latestSnapshot.ships.find((s) => s.slot === mySlot);
+    const canBoard =
+      latestSnapshot.phase === 'battle' &&
+      !!myShip &&
+      latestSnapshot.ships.some(
+        (s) => s.team !== myShip.team && Math.hypot(s.x - myShip.x, s.y - myShip.y) <= 140,
+      );
+    touchBoard.classList.toggle('hidden', !canBoard);
+  }
+
+  ws.send(JSON.stringify({ type: 'input', seq: ++seq, input }));
+}
+
 function connect(
   roomCode: string,
   vsBot: boolean,
@@ -127,28 +157,7 @@ function connect(
       }
     }, 2000);
 
-    inputTimer = window.setInterval(() => {
-      if (!ws || ws.readyState !== WebSocket.OPEN || mySlot === null) return;
-      const left = keys.has('a') || touchTurnLeft;
-      const right = keys.has('d') || touchTurnRight;
-      input.turn = left ? -1 : right ? 1 : 0;
-
-      const autoSides = touchAutoFire ? getAutoFireSides() : { port: false, starboard: false };
-      input.firePort = keys.has('q') || autoSides.port;
-      input.fireStarboard = keys.has('e') || autoSides.starboard;
-
-      if (touchBoard && latestSnapshot && mySlot !== null) {
-        const myShip = latestSnapshot.ships.find((s) => s.slot === mySlot);
-        const canBoard =
-          latestSnapshot.phase === 'battle' &&
-          !!myShip &&
-          latestSnapshot.ships.some(
-            (s) => s.team !== myShip.team && Math.hypot(s.x - myShip.x, s.y - myShip.y) <= 140,
-          );
-        touchBoard.classList.toggle('hidden', !canBoard);
-      }
-      ws.send(JSON.stringify({ type: 'input', seq: ++seq, input }));
-    }, 50);
+    inputTimer = window.setInterval(sendInputNow, 50);
   });
 
   ws.addEventListener('message', (event) => {
@@ -212,7 +221,7 @@ ui.onPortUpgrade((upgrade: PortUpgradeType) => {
   }
 });
 
-// --- Mobil érintővezérlés (bal: 1-es, jobb: 3-as okos TŰZ) ---
+// --- Mobil érintővezérlés (input pufferezés + pointerCapture) ---
 const isTouchDevice =
   window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 
@@ -230,6 +239,7 @@ const touchAmmoGrape = document.getElementById('touch-ammo-grape');
 let touchTurnLeft = false;
 let touchTurnRight = false;
 let touchAutoFire = false;
+let bufferedAutoFire = false;
 
 function updateAmmoButtons(): void {
   touchAmmoRound?.classList.toggle('ammo-active', input.ammoType === 'round');
@@ -239,21 +249,38 @@ function updateAmmoButtons(): void {
 
 function bindHold(el: HTMLElement | null, onChange: (down: boolean) => void): void {
   if (!el) return;
-  const start = (e: Event) => {
+  let activePointerId: number | null = null;
+
+  el.addEventListener('pointerdown', (e: PointerEvent) => {
     e.preventDefault();
     sfx.unlock();
+    if (activePointerId !== null) return;
+    activePointerId = e.pointerId;
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {
+      // Régi böngészőkön fallback
+    }
     el.classList.add('active');
     onChange(true);
-  };
-  const end = (e: Event) => {
+  });
+
+  const release = (e: PointerEvent) => {
+    if (activePointerId !== e.pointerId) return;
     e.preventDefault();
+    activePointerId = null;
+    try {
+      el.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
     el.classList.remove('active');
     onChange(false);
   };
-  el.addEventListener('pointerdown', start);
-  el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', end);
-  el.addEventListener('pointerleave', end);
+
+  el.addEventListener('pointerup', release);
+  el.addEventListener('pointercancel', release);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
 if (isTouchDevice && mobileControlsEl) {
@@ -261,7 +288,26 @@ if (isTouchDevice && mobileControlsEl) {
 
   bindHold(touchLeft, (down) => (touchTurnLeft = down));
   bindHold(touchRight, (down) => (touchTurnRight = down));
-  bindHold(touchFire, (down) => (touchAutoFire = down));
+
+  if (touchFire) {
+    const fireDown = (e: Event) => {
+      e.preventDefault();
+      sfx.unlock();
+      touchAutoFire = true;
+      bufferedAutoFire = true;
+      touchFire.classList.add('active');
+      sendInputNow();
+    };
+    const fireUp = (e: Event) => {
+      e.preventDefault();
+      touchAutoFire = false;
+      touchFire.classList.remove('active');
+    };
+    touchFire.addEventListener('pointerdown', fireDown);
+    touchFire.addEventListener('pointerup', fireUp);
+    touchFire.addEventListener('pointercancel', fireUp);
+    touchFire.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
 
   touchSailUp?.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -318,21 +364,34 @@ function getAutoFireSides(): { port: boolean; starboard: boolean } {
       closestEnemy = s;
     }
   }
-  if (!closestEnemy) return { port: true, starboard: true };
 
-  // Keresztszorzat: negatív = bal oldal (port), pozitív = jobb oldal (starboard)
+  if (!closestEnemy) {
+    return { port: true, starboard: true };
+  }
+
   const fx = Math.cos(myShip.heading);
   const fy = Math.sin(myShip.heading);
   const dx = closestEnemy.x - myShip.x;
   const dy = closestEnemy.y - myShip.y;
   const cross = fx * dy - fy * dx;
 
-  return { port: cross <= 0, starboard: cross >= 0 };
+  const preferPort = cross <= 0;
+  const portReady = myShip.portCooldown <= 0;
+  const starReady = myShip.starboardCooldown <= 0;
+
+  if (preferPort) {
+    if (!portReady && starReady) return { port: false, starboard: true };
+    return { port: true, starboard: false };
+  } else {
+    if (!starReady && portReady) return { port: true, starboard: false };
+    return { port: false, starboard: true };
+  }
 }
 
 function loop(): void {
   requestAnimationFrame(loop);
-  renderer.render(latestSnapshot, mySlot);
+  const autoTarget = isTouchDevice ? getAutoFireSides() : undefined;
+  renderer.render(latestSnapshot, mySlot, autoTarget);
 }
 
 loop();
