@@ -121,9 +121,24 @@ function connect(
 
     inputTimer = window.setInterval(() => {
       if (!ws || ws.readyState !== WebSocket.OPEN || mySlot === null) return;
-      input.turn = keys.has('a') ? -1 : keys.has('d') ? 1 : 0;
-      input.firePort = keys.has('q');
-      input.fireStarboard = keys.has('e');
+      const left = keys.has('a') || touchTurnLeft;
+      const right = keys.has('d') || touchTurnRight;
+      input.turn = left ? -1 : right ? 1 : 0;
+
+      const autoSides = touchAutoFire ? getAutoFireSides() : { port: false, starboard: false };
+      input.firePort = keys.has('q') || autoSides.port;
+      input.fireStarboard = keys.has('e') || autoSides.starboard;
+
+      if (touchBoard && latestSnapshot && mySlot !== null) {
+        const myShip = latestSnapshot.ships.find((s) => s.slot === mySlot);
+        const canBoard =
+          latestSnapshot.phase === 'battle' &&
+          !!myShip &&
+          latestSnapshot.ships.some(
+            (s) => s.team !== myShip.team && Math.hypot(s.x - myShip.x, s.y - myShip.y) <= 140,
+          );
+        touchBoard.classList.toggle('hidden', !canBoard);
+      }
       ws.send(JSON.stringify({ type: 'input', seq: ++seq, input }));
     }, 50);
   });
@@ -188,6 +203,124 @@ ui.onPortUpgrade((upgrade: PortUpgradeType) => {
     ws.send(JSON.stringify({ type: 'port_upgrade', upgrade }));
   }
 });
+
+// --- Mobil érintővezérlés (bal: 1-es, jobb: 3-as okos TŰZ) ---
+const isTouchDevice =
+  window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+
+const mobileControlsEl = document.getElementById('mobile-controls');
+const touchLeft = document.getElementById('touch-left');
+const touchRight = document.getElementById('touch-right');
+const touchSailUp = document.getElementById('touch-sail-up');
+const touchSailDown = document.getElementById('touch-sail-down');
+const touchFire = document.getElementById('touch-fire');
+const touchBoard = document.getElementById('touch-board');
+const touchAmmoRound = document.getElementById('touch-ammo-round');
+const touchAmmoChain = document.getElementById('touch-ammo-chain');
+const touchAmmoGrape = document.getElementById('touch-ammo-grape');
+
+let touchTurnLeft = false;
+let touchTurnRight = false;
+let touchAutoFire = false;
+
+function updateAmmoButtons(): void {
+  touchAmmoRound?.classList.toggle('ammo-active', input.ammoType === 'round');
+  touchAmmoChain?.classList.toggle('ammo-active', input.ammoType === 'chain');
+  touchAmmoGrape?.classList.toggle('ammo-active', input.ammoType === 'grape');
+}
+
+function bindHold(el: HTMLElement | null, onChange: (down: boolean) => void): void {
+  if (!el) return;
+  const start = (e: Event) => {
+    e.preventDefault();
+    sfx.unlock();
+    el.classList.add('active');
+    onChange(true);
+  };
+  const end = (e: Event) => {
+    e.preventDefault();
+    el.classList.remove('active');
+    onChange(false);
+  };
+  el.addEventListener('pointerdown', start);
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('pointerleave', end);
+}
+
+if (isTouchDevice && mobileControlsEl) {
+  mobileControlsEl.classList.remove('hidden');
+
+  bindHold(touchLeft, (down) => (touchTurnLeft = down));
+  bindHold(touchRight, (down) => (touchTurnRight = down));
+  bindHold(touchFire, (down) => (touchAutoFire = down));
+
+  touchSailUp?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    sfx.unlock();
+    input.sailState = Math.min(2, input.sailState + 1) as 0 | 1 | 2;
+  });
+
+  touchSailDown?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    sfx.unlock();
+    input.sailState = Math.max(0, input.sailState - 1) as 0 | 1 | 2;
+  });
+
+  touchAmmoRound?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    sfx.unlock();
+    input.ammoType = 'round';
+    updateAmmoButtons();
+  });
+  touchAmmoChain?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    sfx.unlock();
+    input.ammoType = 'chain';
+    updateAmmoButtons();
+  });
+  touchAmmoGrape?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    sfx.unlock();
+    input.ammoType = 'grape';
+    updateAmmoButtons();
+  });
+
+  touchBoard?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    sfx.unlock();
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'board' }));
+    }
+  });
+}
+
+function getAutoFireSides(): { port: boolean; starboard: boolean } {
+  if (!latestSnapshot || mySlot === null) return { port: false, starboard: false };
+  const myShip = latestSnapshot.ships.find((s) => s.slot === mySlot);
+  if (!myShip) return { port: false, starboard: false };
+
+  let closestEnemy = null;
+  let closestDist = Infinity;
+  for (const s of latestSnapshot.ships) {
+    if (s.team === myShip.team) continue;
+    const d = Math.hypot(s.x - myShip.x, s.y - myShip.y);
+    if (d < closestDist) {
+      closestDist = d;
+      closestEnemy = s;
+    }
+  }
+  if (!closestEnemy) return { port: true, starboard: true };
+
+  // Keresztszorzat: negatív = bal oldal (port), pozitív = jobb oldal (starboard)
+  const fx = Math.cos(myShip.heading);
+  const fy = Math.sin(myShip.heading);
+  const dx = closestEnemy.x - myShip.x;
+  const dy = closestEnemy.y - myShip.y;
+  const cross = fx * dy - fy * dx;
+
+  return { port: cross <= 0, starboard: cross >= 0 };
+}
 
 function loop(): void {
   requestAnimationFrame(loop);

@@ -125,6 +125,125 @@
         gap: 8px;
         justify-content: center;
       }
+      /* Mobil érintővezérlés */
+      #mobile-controls {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 12;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+      }
+      .touch-cluster-left {
+        position: fixed;
+        left: 16px;
+        bottom: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        pointer-events: auto;
+      }
+      .touch-row {
+        display: flex;
+        gap: 10px;
+      }
+      .touch-cluster-right {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 10px;
+        pointer-events: auto;
+      }
+      .touch-btn {
+        width: 58px;
+        height: 58px;
+        border-radius: 50%;
+        background: rgba(20, 42, 63, 0.72);
+        border: 2px solid #c9a45c;
+        color: #f3e6c8;
+        font-size: 1.15rem;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        touch-action: none;
+      }
+      .touch-btn:active,
+      .touch-btn.active {
+        background: rgba(201, 164, 92, 0.85);
+        color: #102030;
+      }
+      .touch-btn.small {
+        width: 48px;
+        height: 44px;
+        border-radius: 10px;
+        font-size: 0.82rem;
+      }
+      .touch-btn.fire-btn {
+        width: 84px;
+        height: 84px;
+        background: rgba(201, 76, 76, 0.78);
+        border-color: #fde047;
+        font-size: 1rem;
+      }
+      .touch-btn.board-btn {
+        width: auto;
+        height: 40px;
+        padding: 0 14px;
+        border-radius: 10px;
+        background: rgba(250, 204, 21, 0.9);
+        color: #102030;
+        border-color: #fff;
+        font-size: 0.85rem;
+      }
+      .touch-btn.ammo-active {
+        background: #38bdf8;
+        color: #082032;
+        border-color: #fff;
+      }
+      #rotate-warning {
+        position: fixed;
+        inset: 0;
+        background: rgba(6, 16, 26, 0.94);
+        color: #f7d98b;
+        z-index: 50;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 24px;
+        font-size: 1.2rem;
+        font-weight: 700;
+      }
+      @media (max-width: 900px) {
+        #hud {
+          font-size: 0.72rem;
+          padding: 6px 10px;
+          top: 6px;
+          left: 6px;
+          max-width: calc(100vw - 110px);
+        }
+        #port-shop {
+          top: auto;
+          bottom: 120px;
+          padding: 6px 10px;
+          font-size: 0.75rem;
+        }
+        #port-shop button {
+          padding: 6px 8px;
+          font-size: 0.75rem;
+        }
+      }
+      @media (orientation: portrait) and (pointer: coarse) {
+        #rotate-warning {
+          display: flex;
+        }
+      }
     </style>
   </head>
   <body>
@@ -202,7 +321,32 @@
         </div>
       </div>
     </div>
+<div id="rotate-warning">
+      Fordítsd el a telefont fekvő (landscape) módba a jobb élményért!
+    </div>
 
+    <div id="mobile-controls" class="hidden">
+      <div class="touch-cluster-left">
+        <div class="touch-row">
+          <button id="touch-sail-up" class="touch-btn small">▲ Vit.</button>
+          <button id="touch-sail-down" class="touch-btn small">▼ Vit.</button>
+        </div>
+        <div class="touch-row">
+          <button id="touch-left" class="touch-btn">◀</button>
+          <button id="touch-right" class="touch-btn">▶</button>
+        </div>
+      </div>
+
+      <div class="touch-cluster-right">
+        <button id="touch-board" class="touch-btn board-btn hidden">Csáklyázás!</button>
+        <div class="touch-row">
+          <button id="touch-ammo-round" class="touch-btn small ammo-active">Golyó</button>
+          <button id="touch-ammo-chain" class="touch-btn small">Lánc</button>
+          <button id="touch-ammo-grape" class="touch-btn small">Kartács</button>
+        </div>
+        <button id="touch-fire" class="touch-btn fire-btn">TŰZ</button>
+      </div>
+    </div>
     <div id="gameover" class="hidden">
       <div class="card">
         <h2 id="winner-text">Vége a csatának!</h2>
