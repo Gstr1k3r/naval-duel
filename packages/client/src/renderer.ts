@@ -72,8 +72,8 @@ export class GameRenderer {
     this.lastFrameMs = nowMs;
 
     const { ctx, canvas } = this;
-    const w = canvas.width;
-    const h = canvas.height;
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight;
 
     ctx.fillStyle = '#082032';
     ctx.fillRect(0, 0, w, h);
