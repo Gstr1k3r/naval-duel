@@ -5,16 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Naval Duel 2v2</title>
     <style>
-      * {
+* {
         box-sizing: border-box;
         margin: 0;
         padding: 0;
       }
+      html,
       body {
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
         background: #082032;
         color: #f3e6c8;
         font-family: system-ui, -apple-system, sans-serif;
         overflow: hidden;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
       }
       .hidden {
         display: none !important;
@@ -23,6 +29,7 @@
         display: block;
         width: 100vw;
         height: 100vh;
+        height: 100dvh;
       }
       #lobby,
       #gameover,
@@ -32,24 +39,33 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(6, 16, 26, 0.78);
+        background: rgba(6, 16, 26, 0.82);
         z-index: 20;
+        padding:
+          max(10px, env(safe-area-inset-top))
+          max(12px, env(safe-area-inset-right))
+          max(10px, env(safe-area-inset-bottom))
+          max(12px, env(safe-area-inset-left));
+        overflow-y: auto;
       }
       .card {
         background: #142a3f;
         border: 2px solid #c9a45c;
         border-radius: 12px;
-        padding: 24px 28px;
-        width: 340px;
+        padding: 22px 26px;
+        width: min(350px, 100%);
+        max-height: calc(100dvh - 20px);
+        overflow-y: auto;
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 11px;
         box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
         text-align: center;
       }
       .card h1,
       .card h2 {
         color: #f7d98b;
+        font-size: 1.45rem;
       }
       label {
         display: flex;
@@ -96,19 +112,19 @@
       }
       #hud {
         position: fixed;
-        top: 12px;
-        left: 12px;
+        top: max(10px, env(safe-area-inset-top));
+        left: max(10px, env(safe-area-inset-left));
         background: rgba(10, 24, 38, 0.82);
         border: 1px solid #496785;
         border-radius: 8px;
         padding: 10px 14px;
         font-size: 0.85rem;
-        line-height: 1.5;
+        line-height: 1.45;
         z-index: 10;
       }
       #port-shop {
         position: fixed;
-        top: 12px;
+        top: max(10px, env(safe-area-inset-top));
         left: 50%;
         transform: translateX(-50%);
         background: rgba(20, 42, 63, 0.94);
@@ -125,6 +141,7 @@
         gap: 8px;
         justify-content: center;
       }
+
       /* Mobil érintővezérlés */
       #mobile-controls {
         position: fixed;
@@ -137,35 +154,35 @@
       }
       .touch-cluster-left {
         position: fixed;
-        left: 16px;
-        bottom: 16px;
+        left: max(14px, env(safe-area-inset-left));
+        bottom: max(14px, env(safe-area-inset-bottom));
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 8px;
         pointer-events: auto;
       }
       .touch-row {
         display: flex;
-        gap: 10px;
+        gap: 8px;
       }
       .touch-cluster-right {
         position: fixed;
-        right: 16px;
-        bottom: 16px;
+        right: max(14px, env(safe-area-inset-right));
+        bottom: max(14px, env(safe-area-inset-bottom));
         display: flex;
         flex-direction: column;
         align-items: flex-end;
-        gap: 10px;
+        gap: 8px;
         pointer-events: auto;
       }
       .touch-btn {
-        width: 58px;
-        height: 58px;
+        width: 56px;
+        height: 56px;
         border-radius: 50%;
         background: rgba(20, 42, 63, 0.72);
         border: 2px solid #c9a45c;
         color: #f3e6c8;
-        font-size: 1.15rem;
+        font-size: 1.1rem;
         font-weight: 700;
         display: flex;
         align-items: center;
@@ -175,31 +192,31 @@
       }
       .touch-btn:active,
       .touch-btn.active {
-        background: rgba(201, 164, 92, 0.85);
+        background: rgba(201, 164, 92, 0.88);
         color: #102030;
       }
       .touch-btn.small {
         width: 48px;
-        height: 44px;
+        height: 40px;
         border-radius: 10px;
-        font-size: 0.82rem;
+        font-size: 0.76rem;
       }
       .touch-btn.fire-btn {
-        width: 84px;
-        height: 84px;
-        background: rgba(201, 76, 76, 0.78);
+        width: 78px;
+        height: 78px;
+        background: rgba(201, 76, 76, 0.8);
         border-color: #fde047;
-        font-size: 1rem;
+        font-size: 0.95rem;
       }
       .touch-btn.board-btn {
         width: auto;
-        height: 40px;
-        padding: 0 14px;
+        height: 36px;
+        padding: 0 12px;
         border-radius: 10px;
-        background: rgba(250, 204, 21, 0.9);
+        background: rgba(250, 204, 21, 0.92);
         color: #102030;
         border-color: #fff;
-        font-size: 0.85rem;
+        font-size: 0.8rem;
       }
       .touch-btn.ammo-active {
         background: #38bdf8;
@@ -217,28 +234,98 @@
         justify-content: center;
         text-align: center;
         padding: 24px;
-        font-size: 1.2rem;
+        font-size: 1.15rem;
         font-weight: 700;
       }
+
+      /* Mobil / tablet kompakt HUD */
       @media (max-width: 900px) {
         #hud {
           font-size: 0.72rem;
-          padding: 6px 10px;
-          top: 6px;
-          left: 6px;
-          max-width: calc(100vw - 110px);
+          line-height: 1.35;
+          padding: 6px 9px;
+          max-width: calc(100vw - 132px);
         }
         #port-shop {
           top: auto;
-          bottom: 120px;
-          padding: 6px 10px;
-          font-size: 0.75rem;
+          bottom: max(10px, env(safe-area-inset-bottom));
+          padding: 6px 8px;
+          gap: 6px;
+          font-size: 0.72rem;
+          flex-wrap: nowrap;
         }
         #port-shop button {
           padding: 6px 8px;
-          font-size: 0.75rem;
+          font-size: 0.72rem;
+          white-space: nowrap;
         }
       }
+
+      /* Fekvő mód (alacsony kijelzőmagasság telefonon): 2 oszlopos főmenü + kompakt panelek */
+      @media (orientation: landscape) and (max-height: 540px) {
+        #lobby .card {
+          width: min(640px, 100%);
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 8px 14px;
+          padding: 12px 16px;
+          align-items: center;
+        }
+        #lobby .card h1 {
+          grid-column: 1 / -1;
+          font-size: 1.15rem;
+          margin-bottom: 2px;
+        }
+        #lobby label {
+          grid-column: 1;
+          font-size: 0.78rem;
+          gap: 2px;
+        }
+        #lobby input,
+        #lobby select {
+          padding: 6px 8px;
+          font-size: 0.84rem;
+        }
+        #lobby #join-bot-2v2-btn {
+          grid-column: 2;
+          grid-row: 2;
+          padding: 8px 10px;
+          font-size: 0.84rem;
+        }
+        #lobby #join-bot-btn {
+          grid-column: 2;
+          grid-row: 3;
+          padding: 8px 10px;
+          font-size: 0.84rem;
+        }
+        #lobby #join-btn {
+          grid-column: 2;
+          grid-row: 4;
+          padding: 8px 10px;
+          font-size: 0.84rem;
+        }
+        #lobby #lobby-error {
+          grid-column: 1 / -1;
+          font-size: 0.78rem;
+          min-height: 0;
+        }
+        #boarding .card,
+        #gameover .card {
+          padding: 14px 18px;
+          gap: 8px;
+          width: min(380px, 100%);
+        }
+        #boarding .card h2,
+        #gameover .card h2 {
+          font-size: 1.15rem;
+        }
+        #boarding button,
+        #gameover button {
+          padding: 7px 10px;
+          font-size: 0.85rem;
+        }
+      }
+
       @media (orientation: portrait) and (pointer: coarse) {
         #rotate-warning {
           display: flex;
