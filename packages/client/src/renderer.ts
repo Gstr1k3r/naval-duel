@@ -209,8 +209,19 @@ export class GameRenderer {
 
     ctx.restore();
 
-    this.drawWindCompass(ctx, w - 64, 64, snapshot.windAngle);
-    this.drawMinimap(ctx, 16, h - 116, 160, 100, snapshot, mySlot);
+const isMobile = w <= 900 || window.matchMedia('(pointer: coarse)').matches;
+
+    if (isMobile) {
+      // Mobilon a bal alsó sarkot a kormánygombok foglalják el, így a minimap felkerül
+      // középre alulra vagy a jobb felső sarokba a széliránytű alá (kisebb méretben).
+      const mapW = 112;
+      const mapH = 70;
+      this.drawWindCompass(ctx, w - 48, 48, snapshot.windAngle);
+      this.drawMinimap(ctx, w - mapW - 10, 96, mapW, mapH, snapshot, mySlot);
+    } else {
+      this.drawWindCompass(ctx, w - 64, 64, snapshot.windAngle);
+      this.drawMinimap(ctx, 16, h - 116, 160, 100, snapshot, mySlot);
+    }
   }
 
   private drawMerchant(ctx: CanvasRenderingContext2D, m: MerchantShip): void {
