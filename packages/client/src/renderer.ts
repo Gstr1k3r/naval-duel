@@ -65,8 +65,11 @@ export class GameRenderer {
     private readonly ctx: CanvasRenderingContext2D,
     private readonly sfx?: SoundEffects,
   ) {}
-
-  public render(snapshot: SnapshotMessage | undefined, mySlot: number | null): void {
+public render(
+    snapshot: SnapshotMessage | undefined,
+    mySlot: number | null,
+    autoTarget?: { port: boolean; starboard: boolean },
+  ): void {
     const nowMs = performance.now();
     const dt = this.lastFrameMs > 0 ? Math.min(0.05, (nowMs - this.lastFrameMs) / 1000) : 0.016;
     this.lastFrameMs = nowMs;
@@ -183,8 +186,14 @@ export class GameRenderer {
       this.drawProjectile(ctx, p);
     }
 
-    for (const ship of snapshot.ships) {
-      this.drawShip(ctx, ship, ship.slot === mySlot, snapshot.windAngle);
+for (const ship of snapshot.ships) {
+      this.drawShip(
+        ctx,
+        ship,
+        ship.slot === mySlot,
+        snapshot.windAngle,
+        ship.slot === mySlot ? autoTarget : undefined,
+      );
     }
 
     for (const pt of this.particles) {
@@ -580,11 +589,12 @@ const isMobile = w <= 900 || window.matchMedia('(pointer: coarse)').matches;
     ctx.restore();
   }
 
-  private drawShip(
+private drawShip(
     ctx: CanvasRenderingContext2D,
     ship: ShipState,
     isMine: boolean,
     windAngle: number,
+    autoTarget?: { port: boolean; starboard: boolean },
   ): void {
     const cfg = SHIP_CLASSES[ship.shipClass];
     const sizeScale =
@@ -613,8 +623,15 @@ const isMobile = w <= 900 || window.matchMedia('(pointer: coarse)').matches;
     ctx.rotate(ship.heading);
 
     if (isMine) {
-      this.drawFiringArc(ctx, -Math.PI / 2, ship.portCooldown <= 0);
-      this.drawFiringArc(ctx, Math.PI / 2, ship.starboardCooldown <= 0);
+      const showPort = autoTarget ? autoTarget.port : true;
+      const showStarboard = autoTarget ? autoTarget.starboard : true;
+
+      if (showPort) {
+        this.drawFiringArc(ctx, -Math.PI / 2, ship.portCooldown <= 0);
+      }
+      if (showStarboard) {
+        this.drawFiringArc(ctx, Math.PI / 2, ship.starboardCooldown <= 0);
+      }
     }
 
     ctx.scale(sizeScale, sizeScale);
