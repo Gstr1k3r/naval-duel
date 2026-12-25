@@ -331,6 +331,60 @@
           display: flex;
         }
       }
+      .hud-mobile-only {
+        display: none;
+      }
+      .hud-row {
+        display: inline;
+      }
+      #hud .hud-row:not(:last-child)::after {
+        content: '';
+        display: block;
+      }
+
+      @media (max-width: 900px) {
+        .hud-desktop-only {
+          display: none !important;
+        }
+        .hud-mobile-only {
+          display: inline;
+        }
+        #hud {
+          display: flex;
+          align-items: center;
+          flex-wrap: nowrap;
+          gap: 6px;
+          padding: 5px 10px;
+          border-radius: 999px;
+          font-size: 0.74rem;
+          line-height: 1.2;
+          white-space: nowrap;
+          max-width: calc(100vw - 110px);
+          overflow-x: auto;
+          background: rgba(10, 24, 38, 0.78);
+        }
+        #hud .hud-row {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+        }
+        #hud .hud-row::after {
+          display: none !important;
+        }
+        #hud .hud-row-teams {
+          order: 1;
+        }
+        #hud .hud-row-ship {
+          order: 2;
+        }
+        #hud .hud-row-status {
+          order: 3;
+          opacity: 0.85;
+        }
+        #hud .hud-sep {
+          opacity: 0.45;
+        }
+      }
     </style>
   </head>
   <body>
@@ -367,25 +421,27 @@
     </div>
 
     <div id="hud" class="hidden">
-      <div>
-        <b>Állapot:</b> <span id="hud-status">-</span> |
-        <b>Fázis:</b> <span id="hud-phase">-</span> |
-        <b>Ping:</b> <span id="hud-ping">0</span> ms
+      <div class="hud-row hud-row-status">
+        <span class="hud-desktop-only"><b>Állapot:</b> <span id="hud-status">-</span> |</span>
+        <span class="hud-desktop-only"><b>Fázis:</b> <span id="hud-phase">-</span> |</span>
+        <span class="hud-ping-wrap"><span class="hud-desktop-only"><b>Ping:</b> </span><span id="hud-ping">0</span> ms</span>
       </div>
-      <div>
-        <b>Szoba:</b> <span id="hud-room">-</span> |
-        <b>Slot:</b> <span id="hud-slot">-</span> |
-        <b>Arany csapat:</b> <span id="hud-team0">0</span> |
-        <b>Vörös csapat:</b> <span id="hud-team1">0</span>
+      <div class="hud-row hud-row-teams">
+        <span class="hud-desktop-only"><b>Szoba:</b> <span id="hud-room">-</span> | <b>Slot:</b> <span id="hud-slot">-</span> |</span>
+        <span><span class="hud-desktop-only"><b>Arany csapat:</b> </span><span class="hud-mobile-only">🟡 </span><span id="hud-team0">0</span></span>
+        <span class="hud-sep">|</span>
+        <span><span class="hud-desktop-only"><b>Vörös csapat:</b> </span><span class="hud-mobile-only">🔴 </span><span id="hud-team1">0</span></span>
       </div>
-      <div>
-        <b>Arany:</b> <span id="hud-gold">0g</span> |
-        <b>Ágyú:</b> <span id="hud-cannon">Lv. 1</span> |
-        <b>Vitorla:</b> <span id="hud-sail">1</span> |
-        <b>Lőszer:</b> <span id="hud-ammo">round</span>
+      <div class="hud-row hud-row-ship">
+        <span><span class="hud-desktop-only"><b>Arany:</b> </span><span class="hud-mobile-only">💰 </span><span id="hud-gold">0g</span></span>
+        <span class="hud-sep">|</span>
+        <span><span class="hud-desktop-only"><b>Ágyú:</b> </span><span id="hud-cannon">Lv. 1</span></span>
+        <span class="hud-sep">|</span>
+        <span><span class="hud-desktop-only"><b>Vitorla:</b> </span><span class="hud-mobile-only">⛵ </span><span id="hud-sail">1</span></span>
+        <span class="hud-desktop-only">| <b>Lőszer:</b> <span id="hud-ammo">round</span></span>
       </div>
-      <div id="hud-stats"></div>
-      <div><b>Irányítás:</b> A/D fordulás • W/S vitorla • Q/E sortűz • 1/2/3 lőszer • B csáklyázás</div>
+      <div id="hud-stats" class="hud-desktop-only"></div>
+      <div class="hud-desktop-only"><b>Irányítás:</b> A/D fordulás • W/S vitorla • Q/E sortűz • 1/2/3 lőszer • B csáklyázás</div>
     </div>
 
     <div id="port-shop" class="hidden">
