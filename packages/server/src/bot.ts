@@ -112,3 +112,27 @@ export function computeBotInput(
     fireStarboard,
   };
 }
+
+export function computeBotDuelMove(
+  myHp: number,
+  maxHp: number,
+  enemyLastMove: 'strike' | 'parry' | 'feint' | null,
+): 'strike' | 'parry' | 'feint' {
+  const hpRatio = maxHp > 0 ? myHp / maxHp : 1;
+  const r = Math.random();
+
+  // Kevés HP-nál óvatosabb (több hárítás)
+  if (hpRatio < 0.35 && r < 0.5) {
+    return 'parry';
+  }
+
+  // Ha ismerjük az ellenfél előző lépését, 45% eséllyel kontrázza
+  if (enemyLastMove && r < 0.45) {
+    if (enemyLastMove === 'strike') return 'parry';
+    if (enemyLastMove === 'parry') return 'feint';
+    return 'strike';
+  }
+
+  const moves = ['strike', 'parry', 'feint'] as const;
+  return moves[Math.floor(Math.random() * moves.length)];
+}

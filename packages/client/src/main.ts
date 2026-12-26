@@ -6,6 +6,7 @@ import {
   type ShipClass,
 } from '@naval-duel/shared';
 import { SoundEffects } from './audio.js';
+import { DuelOverlay } from './duelOverlay.js';
 import type { SnapshotMessage } from './network.js';
 import { GameRenderer } from './renderer.js';
 import { UIController } from './ui.js';
@@ -15,6 +16,11 @@ const ctx = canvas.getContext('2d')!;
 const ui = new UIController();
 const sfx = new SoundEffects();
 const renderer = new GameRenderer(canvas, ctx, sfx);
+const duelOverlay = new DuelOverlay((move: DuelMove) => {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'duel_move', move }));
+  }
+});
 
 let ws: WebSocket | null = null;
 let mySlot: number | null = null;
@@ -30,6 +36,8 @@ let pingTimer: number | null = null;
 let inputTimer: number | null = null;
 let reconnectTimer: number | null = null;
 let intentionalClose = false;
+let isDuelOpen = false;
+let lastDuelRound = -1;
 let lastConnArgs: {
   roomCode: string;
   vsBot: boolean;
@@ -173,6 +181,7 @@ function connect(
   shipClass: ShipClass,
   mapId: MapId,
 ): void {
+  lastDuelRound = -1;
   intentionalClose = true;
   if (reconnectTimer !== null) {
     window.clearTimeout(reconnectTimer);
@@ -193,6 +202,8 @@ function connect(
   mySlot = null;
   myTeam = null;
   prevMyHp = null;
+  isDuelOpen = false;
+  duelOverlay.hide();
   status = 'Csatlakozás...';
 
   ws = new WebSocket(getWebSocketUrl());
@@ -231,19 +242,17 @@ function connect(
     }
 
     if (msg.type === 'snapshot') {
-          const now = performance.now();
-          if (lastSnapTime > 0) {
-            const dt = now - lastSnapTime;
-            // Csak ésszerű határok között átlagoljuk (16ms - 200ms)
-            if (dt >= 16 && dt <= 200) {
-              snapIntervalMs = snapIntervalMs * 0.7 + dt * 0.3;
-            }
-          }
-          prevSnapshot = latestSnapshot;
-          latestSnapshot = msg as SnapshotMessage;
-          lastSnapTime = now;
+      const now = performance.now();
+      if (lastSnapTime > 0) {
+        const dt = now - lastSnapTime;
+        if (dt >= 16 && dt <= 200) {
+          snapIntervalMs = snapIntervalMs * 0.7 + dt * 0.3;
+        }
+      }
+      prevSnapshot = latestSnapshot;
+      latestSnapshot = msg as SnapshotMessage;
+      lastSnapTime = now;
 
-      // 1/2: Találati visszajelzés (képernyőrázás + rezgés)
       // 1/2: Találati visszajelzés (képernyőrázás + rezgés)
       if (mySlot !== null) {
         const myShip = latestSnapshot.ships.find((s) => s.slot === mySlot);
@@ -254,6 +263,43 @@ function connect(
           }
           prevMyHp = myShip.hull;
         }
+      }
+
+      // 3: Vizuális párbaj-aréna kezelése
+      if (latestSnapshot.phase === 'boarding' && mySlot !== null) {
+        const myShip = latestSnapshot.ships.find((s) => s.slot === mySlot);
+        const enemy = latestSnapshot.ships.find((s) => myShip && s.team !== myShip.team);
+        const boarding = latestSnapshot.boarding;
+
+        if (myShip && enemy) {
+          const myHp = boarding ? boarding.hp[myShip.slot === boarding.attackerSlot ? 0 : 1] : myShip.crew;
+          const enemyHp = boarding ? boarding.hp[myShip.slot === boarding.attackerSlot ? 1 : 0] : enemy.crew;
+          const maxHp = boarding ? boarding.maxHp : 40;
+
+          if (!isDuelOpen) {
+            isDuelOpen = true;
+            lastDuelRound = boarding ? boarding.round : 0;
+            duelOverlay.show(myHp, enemyHp, maxHp, maxHp);
+          } else {
+            duelOverlay.updateStats(myHp, enemyHp, maxHp, maxHp);
+
+            if (boarding && boarding.round > lastDuelRound) {
+              lastDuelRound = boarding.round;
+              const text = boarding.lastResult || 'Következő kör!';
+              const outcome: 'win' | 'lose' | 'draw' =
+                text.includes('döntetlen') || text.includes('Döntetlen')
+                  ? 'draw'
+                  : text.includes('ellenség') || text.includes('Ellenfél')
+                    ? 'lose'
+                    : 'win';
+              duelOverlay.playExchangeAnimation(outcome, text);
+            }
+          }
+        }
+      } else if (isDuelOpen) {
+        isDuelOpen = false;
+        lastDuelRound = -1;
+        duelOverlay.hide();
       }
 
       ui.updateHud(status, pingMs, latestSnapshot, input, myTeam, mySlot);

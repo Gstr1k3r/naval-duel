@@ -50,10 +50,13 @@ export class GameRenderer {
   private floatingTexts: FloatingText[] = [];
   private wakes: WakeDot[] = [];
   private shakeTime = 0;
+  private shakeIntensity = 0;
   private lastFrameMs = 0;
   private windOffsetX = 0;
   private windOffsetY = 0;
   private wakeTimer = 0;
+  private shipTrails = new Map<number, Array<{ x: number; y: number }>>();
+  private projectileTrails = new Map<number, Array<{ x: number; y: number }>>();
 
   private prevShipStats = new Map<
     string,
@@ -65,7 +68,12 @@ export class GameRenderer {
     private readonly ctx: CanvasRenderingContext2D,
     private readonly sfx?: SoundEffects,
   ) {}
-public render(
+
+  public addShake(amount: number): void {
+    this.shakeIntensity = Math.min(14, this.shakeIntensity + amount);
+  }
+
+  public render(
     snapshot: SnapshotMessage | undefined,
     mySlot: number | null,
     autoTarget?: { port: boolean; starboard: boolean },
@@ -113,9 +121,12 @@ public render(
     const offsetX = (w - WORLD_WIDTH * scale) / 2;
     const offsetY = (h - WORLD_HEIGHT * scale) / 2;
 
-    const shakeMag = this.shakeTime > 0 ? 7 * (this.shakeTime / 0.18) : 0;
-    const shakeX = (Math.random() - 0.5) * shakeMag;
-    const shakeY = (Math.random() - 0.5) * shakeMag;
+    // Képernyőrázás (screen shake) kombinálva a régi shakeTime-mal és az új addShake()-kel
+    const baseShake = this.shakeTime > 0 ? 7 * (this.shakeTime / 0.18) : 0;
+    const totalShake = Math.max(baseShake, this.shakeIntensity);
+    const shakeX = totalShake > 0.2 ? (Math.random() - 0.5) * totalShake : 0;
+    const shakeY = totalShake > 0.2 ? (Math.random() - 0.5) * totalShake : 0;
+    this.shakeIntensity = this.shakeIntensity > 0.2 ? this.shakeIntensity * 0.85 : 0;
 
     ctx.save();
     ctx.translate(offsetX + shakeX, offsetY + shakeY);
@@ -182,11 +193,72 @@ public render(
       }
     }
 
+    // 1/3: Ágyúgolyó-csóva
+    const activeProjIds = new Set<number>();
     for (const p of snapshot.projectiles) {
+      activeProjIds.add(p.id);
+      let pTrail = this.projectileTrails.get(p.id);
+      if (!pTrail) {
+        pTrail = [];
+        this.projectileTrails.set(p.id, pTrail);
+      }
+      pTrail.push({ x: p.x, y: p.y });
+      if (pTrail.length > 6) pTrail.shift();
+
+      if (pTrail.length > 1) {
+        ctx.save();
+        ctx.strokeStyle =
+          p.ammoType === 'chain'
+            ? 'rgba(56, 189, 248, 0.45)'
+            : p.ammoType === 'grape'
+              ? 'rgba(251, 191, 36, 0.45)'
+              : 'rgba(255, 220, 150, 0.45)';
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        pTrail.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
       this.drawProjectile(ctx, p);
     }
+    // Régi lövedék-nyomvonalak takarítása
+    for (const id of this.projectileTrails.keys()) {
+      if (!activeProjIds.has(id)) {
+        this.projectileTrails.delete(id);
+      }
+    }
 
-for (const ship of snapshot.ships) {
+    // 1/3: Vízbarázda a hajók mögött + hajók kirajzolása
+    for (const ship of snapshot.ships) {
+      let trail = this.shipTrails.get(ship.slot);
+      if (!trail) {
+        trail = [];
+        this.shipTrails.set(ship.slot, trail);
+      }
+      const last = trail[trail.length - 1];
+      if (!last || Math.hypot(ship.x - last.x, ship.y - last.y) > 8) {
+        trail.push({ x: ship.x, y: ship.y });
+        if (trail.length > 18) trail.shift();
+      }
+      if (trail.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(220, 242, 255, 0.22)';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        trail.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
       this.drawShip(
         ctx,
         ship,
@@ -218,11 +290,9 @@ for (const ship of snapshot.ships) {
 
     ctx.restore();
 
-const isMobile = w <= 900 || window.matchMedia('(pointer: coarse)').matches;
+    const isMobile = w <= 900 || window.matchMedia('(pointer: coarse)').matches;
 
     if (isMobile) {
-      // Mobilon a bal alsó sarkot a kormánygombok foglalják el, így a minimap felkerül
-      // középre alulra vagy a jobb felső sarokba a széliránytű alá (kisebb méretben).
       const mapW = 112;
       const mapH = 70;
       this.drawWindCompass(ctx, w - 48, 48, snapshot.windAngle);
@@ -589,7 +659,7 @@ const isMobile = w <= 900 || window.matchMedia('(pointer: coarse)').matches;
     ctx.restore();
   }
 
-private drawShip(
+  private drawShip(
     ctx: CanvasRenderingContext2D,
     ship: ShipState,
     isMine: boolean,
@@ -598,7 +668,7 @@ private drawShip(
   ): void {
     const cfg = SHIP_CLASSES[ship.shipClass];
     const sizeScale =
-    ship.shipClass === 'galleon' ? 1.42 : ship.shipClass === 'frigate' ? 1.18 : 0.92;
+      ship.shipClass === 'galleon' ? 1.42 : ship.shipClass === 'frigate' ? 1.18 : 0.92;
 
     ctx.save();
     ctx.translate(ship.x, ship.y);
@@ -675,6 +745,13 @@ private drawShip(
     this.drawBar(ctx, barX, -42, barW, 5, ship.hull / cfg.maxHull, '#4ade80');
     this.drawBar(ctx, barX, -35, barW, 3, ship.sailHp / cfg.maxSailHp, '#38bdf8');
     this.drawBar(ctx, barX, -30, barW, 3, ship.crew / cfg.maxCrew, '#fbbf24');
+
+    // 2/3: Saját név a hajó fölé
+    const displayName = (ship as { name?: string }).name || `Slot ${ship.slot + 1}`;
+    ctx.fillStyle = isMine ? '#fde047' : '#f3e6c8';
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(displayName, 0, ship.gold > 0 ? -60 : -48);
 
     if (ship.gold > 0) {
       ctx.fillStyle = '#facc15';

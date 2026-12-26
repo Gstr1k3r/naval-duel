@@ -7,7 +7,7 @@ import {
   type ServerMessage,
   type ShipClass,
 } from '@naval-duel/shared';
-import { computeBotInput } from './bot.js';
+import { computeBotInput, computeBotDuelMove } from './bot.js';
 import { MatchSimulation } from './simulation.js';
 import type { StatsStore } from './stats.js';
 
@@ -28,6 +28,8 @@ export class GameRoom {
   private loopTimer: NodeJS.Timeout | null = null;
   private lastTime = 0;
   private accumulator = 0;
+  private botDuelThinkTimer = 0;
+  private botLastSubmittedRound = -1;
 
   constructor(
     code: string,
@@ -204,19 +206,30 @@ export class GameRoom {
           }
         }
         if (this.sim.phase === 'boarding' && this.sim.boarding) {
-          const moves = ['strike', 'parry', 'feint'] as const;
-          if (this.botSlots.has(this.sim.boarding.attackerSlot)) {
-            this.sim.submitDuelMove(
-              this.sim.boarding.attackerSlot,
-              moves[Math.floor(Math.random() * moves.length)],
-            );
+          const b = this.sim.boarding;
+          if (this.botLastSubmittedRound !== b.round) {
+            this.botDuelThinkTimer += FIXED_DT;
+            if (this.botDuelThinkTimer >= 0.7) {
+              this.botDuelThinkTimer = 0;
+              this.botLastSubmittedRound = b.round;
+
+              if (this.botSlots.has(b.attackerSlot)) {
+                this.sim.submitDuelMove(
+                  b.attackerSlot,
+                  computeBotDuelMove(b.hp[0], b.maxHp, b.lastMoves[1]),
+                );
+              }
+              if (this.botSlots.has(b.defenderSlot)) {
+                this.sim.submitDuelMove(
+                  b.defenderSlot,
+                  computeBotDuelMove(b.hp[1], b.maxHp, b.lastMoves[0]),
+                );
+              }
+            }
           }
-          if (this.botSlots.has(this.sim.boarding.defenderSlot)) {
-            this.sim.submitDuelMove(
-              this.sim.boarding.defenderSlot,
-              moves[Math.floor(Math.random() * moves.length)],
-            );
-          }
+        } else {
+          this.botDuelThinkTimer = 0;
+          this.botLastSubmittedRound = -1;
         }
 
         this.sim.step(FIXED_DT);

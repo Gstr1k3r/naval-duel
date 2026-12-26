@@ -7,7 +7,7 @@ export const TICK_RATE = 20;
 export const FIXED_DT = 1 / TICK_RATE;
 export const COUNTDOWN_SECONDS = 3;
 
-export const DEFAULT_WIND_ANGLE = 0; // kelet felé fúj
+export const DEFAULT_WIND_ANGLE = Math.floor(Math.random() * 360); // kelet felé fúj
 export const DYNAMIC_WIND_ENABLED = true;
 export const WIND_TURN_RATE = 0.08;
 export const WIND_SHIFT_INTERVAL_MIN = 12;
