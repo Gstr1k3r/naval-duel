@@ -22,9 +22,51 @@ let myTeam: 0 | 1 | null = null;
 let status = 'Kapcsolódás...';
 let pingMs = 0;
 let latestSnapshot: SnapshotMessage | undefined;
+let prevSnapshot: SnapshotMessage | undefined;
+let lastSnapTime = 0;
+let snapIntervalMs = 50;
 let seq = 0;
 let pingTimer: number | null = null;
 let inputTimer: number | null = null;
+let reconnectTimer: number | null = null;
+let intentionalClose = false;
+let lastConnArgs: {
+  roomCode: string;
+  vsBot: boolean;
+  fillBots2v2: boolean;
+  shipClass: ShipClass;
+  mapId: MapId;
+  playerName: string;
+} | null = null;
+let prevMyHp: number | null = null;
+
+const playerNameInput = document.getElementById('player-name-input') as HTMLInputElement | null;
+if (playerNameInput) {
+  playerNameInput.value = localStorage.getItem('navalDuelPlayerName') || '';
+}
+
+function getPlayerName(): string {
+  const val = (playerNameInput?.value || '').trim().slice(0, 16);
+  if (val) localStorage.setItem('navalDuelPlayerName', val);
+  return val;
+}
+
+// 4/1: Teljes képernyős mód (Fullscreen)
+function toggleFullscreen(): void {
+  const doc = document as Document & { webkitExitFullscreen?: () => Promise<void> };
+  const el = document.documentElement as HTMLElement & {
+    webkitRequestFullscreen?: () => Promise<void>;
+  };
+  if (!document.fullscreenElement) {
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen().catch(() => {});
+  } else {
+    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen().catch(() => {});
+  }
+}
+document.getElementById('fullscreen-btn')?.addEventListener('click', toggleFullscreen);
+document.getElementById('hud-fullscreen-btn')?.addEventListener('click', toggleFullscreen);
 
 const keys = new Set<string>();
 const input: PlayerInput = {
@@ -88,6 +130,12 @@ function cleanupTimers(): void {
   }
 }
 
+function triggerHaptic(ms = 15): void {
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    navigator.vibrate(ms);
+  }
+}
+
 function sendInputNow(): void {
   if (!ws || ws.readyState !== WebSocket.OPEN || mySlot === null) return;
 
@@ -125,15 +173,26 @@ function connect(
   shipClass: ShipClass,
   mapId: MapId,
 ): void {
+  intentionalClose = true;
+  if (reconnectTimer !== null) {
+    window.clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
   cleanupTimers();
   if (ws) {
     ws.close();
     ws = null;
   }
 
+  const playerName = getPlayerName();
+  lastConnArgs = { roomCode, vsBot, fillBots2v2, shipClass, mapId, playerName };
+  intentionalClose = false;
+
   latestSnapshot = undefined;
+  prevSnapshot = undefined;
   mySlot = null;
   myTeam = null;
+  prevMyHp = null;
   status = 'Csatlakozás...';
 
   ws = new WebSocket(getWebSocketUrl());
@@ -148,6 +207,7 @@ function connect(
         fillBots2v2,
         shipClass,
         mapId,
+        playerName,
       }),
     );
 
@@ -171,7 +231,31 @@ function connect(
     }
 
     if (msg.type === 'snapshot') {
-      latestSnapshot = msg as SnapshotMessage;
+          const now = performance.now();
+          if (lastSnapTime > 0) {
+            const dt = now - lastSnapTime;
+            // Csak ésszerű határok között átlagoljuk (16ms - 200ms)
+            if (dt >= 16 && dt <= 200) {
+              snapIntervalMs = snapIntervalMs * 0.7 + dt * 0.3;
+            }
+          }
+          prevSnapshot = latestSnapshot;
+          latestSnapshot = msg as SnapshotMessage;
+          lastSnapTime = now;
+
+      // 1/2: Találati visszajelzés (képernyőrázás + rezgés)
+      // 1/2: Találati visszajelzés (képernyőrázás + rezgés)
+      if (mySlot !== null) {
+        const myShip = latestSnapshot.ships.find((s) => s.slot === mySlot);
+        if (myShip) {
+          if (prevMyHp !== null && myShip.hull < prevMyHp) {
+            renderer.addShake(8);
+            triggerHaptic(35);
+          }
+          prevMyHp = myShip.hull;
+        }
+      }
+
       ui.updateHud(status, pingMs, latestSnapshot, input, myTeam, mySlot);
       return;
     }
@@ -190,6 +274,21 @@ function connect(
     cleanupTimers();
     status = 'Szétkapcsolva';
     ui.updateHud(status, pingMs, latestSnapshot, input, myTeam, mySlot);
+
+    // 3/2: Automatikus újracsatlakozás (reconnect)
+    if (!intentionalClose && lastConnArgs) {
+      status = 'Újracsatlakozás...';
+      reconnectTimer = window.setTimeout(() => {
+        if (!lastConnArgs) return;
+        connect(
+          lastConnArgs.roomCode,
+          lastConnArgs.vsBot,
+          lastConnArgs.fillBots2v2,
+          lastConnArgs.shipClass,
+          lastConnArgs.mapId,
+        );
+      }, 1500);
+    }
   });
 
   ws.addEventListener('error', () => {
@@ -221,7 +320,7 @@ ui.onPortUpgrade((upgrade: PortUpgradeType) => {
   }
 });
 
-// --- Mobil érintővezérlés (input pufferezés + pointerCapture) ---
+// --- Mobil érintővezérlés ---
 const isTouchDevice =
   window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 
@@ -259,7 +358,7 @@ function bindHold(el: HTMLElement | null, onChange: (down: boolean) => void): vo
     try {
       el.setPointerCapture(e.pointerId);
     } catch {
-      // Régi böngészőkön fallback
+      // ignore
     }
     el.classList.add('active');
     onChange(true);
@@ -296,6 +395,8 @@ if (isTouchDevice && mobileControlsEl) {
       touchAutoFire = true;
       bufferedAutoFire = true;
       touchFire.classList.add('active');
+      renderer.addShake(3);
+      triggerHaptic(15);
       sendInputNow();
     };
     const fireUp = (e: Event) => {
@@ -388,10 +489,48 @@ function getAutoFireSides(): { port: boolean; starboard: boolean } {
   }
 }
 
+// 3/1: Kliensoldali interpoláció (simább mozgás magasabb pingnél)
+function lerpAngle(a: number, b: number, t: number): number {
+  let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return a + diff * t;
+}
+
+function getSmoothedSnapshot(): SnapshotMessage | undefined {
+  if (!latestSnapshot || !prevSnapshot) return latestSnapshot;
+  const alpha = Math.min(1, (performance.now() - lastSnapTime) / snapIntervalMs);
+  if (alpha >= 1) return latestSnapshot;
+
+  return {
+    ...latestSnapshot,
+    ships: latestSnapshot.ships.map((s) => {
+      const p = prevSnapshot?.ships.find((ps) => ps.slot === s.slot);
+      if (!p) return s;
+      return {
+        ...s,
+        x: p.x + (s.x - p.x) * alpha,
+        y: p.y + (s.y - p.y) * alpha,
+        heading: lerpAngle(p.heading, s.heading, alpha),
+      };
+    }),
+  };
+}
+
+function updateFireButtonCooldown(): void {
+  if (!touchFire || !latestSnapshot || mySlot === null) return;
+  const myShip = latestSnapshot.ships.find((s) => s.slot === mySlot);
+  if (!myShip) return;
+  const minCd = Math.min(myShip.portCooldown, myShip.starboardCooldown);
+  const readyRatio = minCd <= 0 ? 1 : Math.max(0, 1 - minCd / 2.5);
+  touchFire.style.setProperty('--ready', readyRatio.toFixed(2));
+  touchFire.classList.toggle('reloading', minCd > 0);
+}
+
 function loop(): void {
   requestAnimationFrame(loop);
+  updateFireButtonCooldown();
   const autoTarget = isTouchDevice ? getAutoFireSides() : undefined;
-  renderer.render(latestSnapshot, mySlot, autoTarget);
+  renderer.render(getSmoothedSnapshot(), mySlot, autoTarget);
 }
 
 loop();
